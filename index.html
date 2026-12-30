@@ -1,0 +1,500 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10101c">
+<title>Loop Player 2.0</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #10101c;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.app {
+  width: 100%;
+  max-width: 480px;
+  padding: 25px;
+  border-radius: 22px;
+  background: #1c1c2e;
+  box-shadow: 0 15px 50px #0008;
+}
+
+.logo {
+  text-align: center;
+  font-size: 30px;
+  font-weight: bold;
+  color: #9a85ff;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #999;
+  margin-bottom: 25px;
+}
+
+input[type=text] {
+  width: 100%;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #44445c;
+  background: #292940;
+  color: white;
+  outline: none;
+  font-size: 14px;
+}
+
+button, select {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #8066ff;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:active { transform: scale(.97); }
+
+.load {
+  width: 100%;
+  margin-top: 12px;
+  font-weight: bold;
+}
+
+.screen {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #090912;
+  margin-top: 22px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+video, audio, iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: black;
+}
+
+audio {
+  height: 55px;
+}
+
+.placeholder {
+  color: #777;
+  text-align: center;
+  padding: 15px;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.control {
+  flex: 1;
+  min-width: 85px;
+}
+
+.active {
+  background: #20a878;
+}
+
+.settings {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #292940;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+select {
+  background: #41415b;
+}
+
+input[type=range] {
+  width: 110px;
+  accent-color: #9a85ff;
+}
+
+.status {
+  color: #aaa;
+  text-align: center;
+  font-size: 13px;
+  margin-top: 18px;
+  min-height: 18px;
+}
+
+.footer {
+  text-align: center;
+  font-size: 12px;
+  color: #666;
+  margin-top: 22px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="logo">∞ LOOP PLAYER</div>
+  <div class="subtitle">Your media. On repeat.</div>
+
+  <input
+    type="text"
+    id="url"
+    placeholder="Paste YouTube, MP3 or MP4 link..."
+  >
+
+  <button class="load" onclick="loadMedia()">
+    LOAD MEDIA
+  </button>
+
+  <div class="screen" id="screen">
+    <div class="placeholder">
+      ∞<br><br>
+      Paste a link to get started
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="control" onclick="playMedia()">▶ Play</button>
+    <button class="control" onclick="pauseMedia()">Ⅱ Pause</button>
+    <button class="control" onclick="restartMedia()">↻ Restart</button>
+  </div>
+
+  <div class="settings">
+
+    <div class="setting-row">
+      <label>∞ Infinite loop</label>
+      <input type="checkbox" id="loop" checked
+        onchange="toggleLoop()">
+    </div>
+
+    <div class="setting-row">
+      <label>Playback speed</label>
+      <select id="speed" onchange="changeSpeed()">
+        <option value="0.5">0.5x</option>
+        <option value="0.75">0.75x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+        <option value="2">2x</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <label>Volume</label>
+      <input type="range" id="volume"
+        min="0" max="100" value="80"
+        oninput="changeVolume()">
+    </div>
+
+  </div>
+
+  <div class="status" id="status">
+    Ready to play
+  </div>
+
+  <div class="footer">
+    LOOP PLAYER 2.0 · Made for continuous playback
+  </div>
+
+</div>
+
+<script>
+
+let currentType = "";
+let mediaElement = null;
+let currentYouTubeId = "";
+
+const screen = document.getElementById("screen");
+const statusText = document.getElementById("status");
+
+function status(message) {
+  statusText.textContent = message;
+}
+
+function getYouTubeId(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+
+    if (host === "youtu.be") {
+      return u.pathname.split("/")[1] || null;
+    }
+
+    if (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "music.youtube.com"
+    ) {
+      if (u.pathname === "/watch") {
+        return u.searchParams.get("v");
+      }
+
+      const parts = u.pathname.split("/").filter(Boolean);
+
+      if (["shorts", "embed", "live"].includes(parts[0])) {
+        return parts[1] || null;
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+function getDriveId(url) {
+  try {
+    const u = new URL(url);
+
+    if (!u.hostname.endsWith("google.com") &&
+        !u.hostname.endsWith("googleusercontent.com")) {
+      return null;
+    }
+
+    return u.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1]
+      || u.searchParams.get("id");
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadMedia() {
+
+  const url = document.getElementById("url").value.trim();
+
+  if (!url) {
+    status("Please paste a link first.");
+    return;
+  }
+
+  let parsed;
+
+  try {
+    parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error();
+    }
+  } catch (e) {
+    status("Please enter a valid HTTP or HTTPS link.");
+    return;
+  }
+
+  screen.innerHTML = "";
+  mediaElement = null;
+  currentYouTubeId = "";
+
+  const ytId = getYouTubeId(url);
+
+  if (ytId) {
+    currentType = "youtube";
+    currentYouTubeId = ytId;
+
+    const iframe = document.createElement("iframe");
+
+    let embedURL =
+      "https://www.youtube-nocookie.com/embed/" +
+      encodeURIComponent(ytId) +
+      "?autoplay=0&controls=1&rel=0";
+
+    if (document.getElementById("loop").checked) {
+      embedURL += "&loop=1&playlist=" + encodeURIComponent(ytId);
+    }
+
+    iframe.src = embedURL;
+    iframe.allow =
+      "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    iframe.allowFullscreen = true;
+
+    screen.appendChild(iframe);
+    status("YouTube loaded. Press play inside the player.");
+    saveLink(url);
+    return;
+  }
+
+  const driveId = getDriveId(url);
+
+  if (driveId) {
+    currentType = "drive";
+
+    const iframe = document.createElement("iframe");
+    iframe.src =
+      "https://drive.google.com/file/d/" +
+      encodeURIComponent(driveId) + "/preview";
+
+    iframe.allow = "autoplay";
+    screen.appendChild(iframe);
+
+    status("Google Drive preview loaded. Loop support depends on Drive.");
+    saveLink(url);
+    return;
+  }
+
+  const path = parsed.pathname.toLowerCase();
+  const isAudio = /\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/.test(path);
+
+  currentType = isAudio ? "audio" : "video";
+
+  const media = document.createElement(isAudio ? "audio" : "video");
+
+  media.src = url;
+  media.controls = true;
+  media.loop = document.getElementById("loop").checked;
+  media.preload = "metadata";
+  media.volume =
+    Number(document.getElementById("volume").value) / 100;
+
+  if (!isAudio) {
+    media.playsInline = true;
+  }
+
+  mediaElement = media;
+  screen.appendChild(media);
+
+  media.addEventListener("error", () => {
+    status("Cannot play this link. Check its format or permissions.");
+  });
+
+  media.addEventListener("loadedmetadata", () => {
+    status("Media ready. Press Play!");
+  });
+
+  media.load();
+  saveLink(url);
+}
+
+function saveLink(url) {
+  try {
+    localStorage.setItem("loopPlayerLastLink", url);
+  } catch (e) {}
+}
+
+function playMedia() {
+
+  if (mediaElement) {
+    mediaElement.play().catch(() => {
+      status("Playback blocked or media unavailable.");
+    });
+  } else if (currentType === "youtube") {
+    status("Press play in the YouTube player.");
+  } else if (currentType === "drive") {
+    status("Press play in the Drive player.");
+  } else {
+    status("Load a link first.");
+  }
+}
+
+function pauseMedia() {
+
+  if (mediaElement) {
+    mediaElement.pause();
+  } else {
+    status("Use the embedded player controls to pause.");
+  }
+}
+
+function restartMedia() {
+
+  if (mediaElement) {
+    mediaElement.currentTime = 0;
+    mediaElement.play().catch(() => {});
+  } else {
+    status("Restart using the embedded player's controls.");
+  }
+}
+
+function toggleLoop() {
+
+  const enabled = document.getElementById("loop").checked;
+
+  if (mediaElement) {
+    mediaElement.loop = enabled;
+  }
+
+  if (currentType === "youtube" && currentYouTubeId) {
+    const url = document.getElementById("url").value.trim();
+    loadMediaFromToggle(url, enabled);
+  }
+
+  status(enabled ? "Loop enabled" : "Loop disabled");
+}
+
+function loadMediaFromToggle(url, enabled) {
+
+  const iframe = screen.querySelector("iframe");
+
+  if (!iframe) return;
+
+  let embedURL =
+    "https://www.youtube-nocookie.com/embed/" +
+    encodeURIComponent(currentYouTubeId) +
+    "?autoplay=0&controls=1&rel=0";
+
+  if (enabled) {
+    embedURL += "&loop=1&playlist=" +
+      encodeURIComponent(currentYouTubeId);
+  }
+
+  iframe.src = embedURL;
+}
+
+function changeSpeed() {
+  if (mediaElement) {
+    mediaElement.playbackRate =
+      Number(document.getElementById("speed").value);
+  }
+}
+
+function changeVolume() {
+  if (mediaElement) {
+    mediaElement.volume =
+      Number(document.getElementById("volume").value) / 100;
+  }
+}
+
+window.addEventListener("load", () => {
+
+  try {
+    const saved = localStorage.getItem("loopPlayerLastLink");
+
+    if (saved) {
+      document.getElementById("url").value = saved;
+      status("Previous link restored. Press Load Media.");
+    }
+  } catch (e) {}
+
+});
+
+</script>
+
+</body>
+</html>
